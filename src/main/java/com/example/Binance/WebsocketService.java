@@ -2,7 +2,6 @@ package com.example.Binance;
 
 import java.net.URI;
 import java.net.URISyntaxException;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -32,9 +31,9 @@ public class WebsocketService {
     private final PriceCache priceCache;
     private final ObjectMapper objectMapper;
     private final NotifyToFutureSevice priceNotificationService;
+    private Set<String> subscribedSymbols =  ConcurrentHashMap.newKeySet();
     
     private boolean isConnected = false;
-    private final Set<String> subscribedSymbols = ConcurrentHashMap.newKeySet();
 
     @Autowired
     public WebsocketService(PriceCache priceCache, ObjectMapper objectMapper, 
@@ -55,18 +54,6 @@ public class WebsocketService {
                 public void onOpen(ServerHandshake handshakedata) {
                     isConnected = true;
                     logger.info("WebSocket connection established successfully");
-                    
-                 
-                    if (!subscribedSymbols.isEmpty()) {
-                        logger.info("Resubscribing to {} symbols after reconnect", subscribedSymbols.size());
-                        subscribedSymbols.forEach(symbol -> {
-                            try {
-                                subscribeToSymbol(symbol);
-                            } catch (Exception e) {
-                                logger.error("Failed to resubscribe to {}", symbol, e);
-                            }
-                        });
-                    }
                 }
 
                 @Override
@@ -82,24 +69,21 @@ public class WebsocketService {
                             // Update cache
                             priceCache.updatePrice(symbol, price);
                             
-                            // Notify all listeners (SSE clients, waiting requests, etc.)
-                            priceNotificationService.notifyPriceReceived(symbol, price);
+                            // Notify through the service instead of controller
+                          //  priceNotificationService.notifyPriceReceived(symbol, price);
                             
                         } else {
                             logger.debug("Received non-price message: {}", message);
                         }
                     } catch (JsonProcessingException e) {
-                        logger.error("Error parsing WebSocket message", e);
+                        logger.error("Error parsing WebSocket message: {}", message, e);
                     }
                 }
 
                 @Override
                 public void onClose(int code, String reason, boolean remote) {
                     isConnected = false;
-                    logger.warn("WebSocket connection closed. Code: {}, Reason: {}", code, reason);
-                    
-                    // Attempt reconnection after delay
-                    scheduleReconnection();
+                    logger.warn("WebSocket connection closed. Reason: {}", reason);
                 }
 
                 @Override
@@ -117,7 +101,17 @@ public class WebsocketService {
         }
     }
 
-    private void subscribeToSymbol(String symbol) {
+    public void subscribe(String symbol) {
+        if (!isConnected) {
+            logger.warn("WebSocket not connected. Cannot subscribe to: {}", symbol);
+            return;
+        }
+        
+		if (subscribedSymbols.contains(symbol)) {
+			logger.info("Already subscribed to symbol: {}", symbol);
+			return;
+		}
+
         try {
             Map<String, Object> request = Map.of(
                 "method", "SUBSCRIBE",
@@ -126,50 +120,17 @@ public class WebsocketService {
             );
 
             String subscriptionMessage = objectMapper.writeValueAsString(request);
+            logger.info("Subscribing to symbol: {}", symbol);
             webSocketClient.send(subscriptionMessage);
-            logger.debug("Subscribed to symbol: {}", symbol);
+            subscribedSymbols.add(symbol);
+            logger.info("Subscribed to symbol: {}", symbol);
             
         } catch (JsonProcessingException e) {
             logger.error("Error creating subscription message for symbol: {}", symbol, e);
         }
     }
 
-    public void subscribe(String symbol) {
-        if (!isConnected) {
-            logger.warn("WebSocket not connected. Cannot subscribe to: {}", symbol);
-            return;
-        }
-
-        // Track subscribed symbols
-        if (subscribedSymbols.add(symbol)) {
-            subscribeToSymbol(symbol);
-            logger.info("New subscription to symbol: {}", symbol);
-        } else {
-            logger.debug("Already subscribed to symbol: {}", symbol);
-        }
-    }
-
-    private void scheduleReconnection() {
-        new Thread(() -> {
-            try {
-                logger.info("Attempting reconnection in 5 seconds...");
-                Thread.sleep(5000);
-                if (!isConnected) {
-                    logger.info("Reconnecting WebSocket...");
-                    initializeWebSocket();
-                }
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                logger.error("Reconnection thread interrupted", e);
-            }
-        }).start();
-    }
-
     public boolean isConnected() {
         return isConnected;
-    }
-    
-    public Set<String> getSubscribedSymbols() {
-        return new HashSet<>(subscribedSymbols);
     }
 }
