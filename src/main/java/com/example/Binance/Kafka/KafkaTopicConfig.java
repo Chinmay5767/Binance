@@ -10,12 +10,16 @@ public class KafkaTopicConfig {
 
 	
 	@Bean
-	public NewTopic cryptoPriceTopic() {
-		return TopicBuilder.name("crypto-price-topic").partitions(6).replicas(1).build();
+	public NewTopic LivePriceTopic() {
+		return TopicBuilder.name("live-prices").partitions(6).replicas(1).build();
 	}
 	
 	@Bean
-	public NewTopic PercentageChangeTopic() {
-		return TopicBuilder.name("crypto-price-topic").partitions(6).replicas(1).build();
+	public NewTopic UserPortFolioTopic() {
+		return TopicBuilder.name("user-portfolio").partitions(6).replicas(1).build();
+	}
+	@Bean
+	public NewTopic UserPercentageChange() {
+		return TopicBuilder.name("user-percentage-change").partitions(6).replicas(1).build();
 	}
 }
