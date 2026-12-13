@@ -45,7 +45,7 @@ public class WebsocketService {
                                .asString()
                                .map(this::parseMessage)
                                .doOnNext(event -> {
-                            	   System.out.println("Received from Binance: " + event.getSymbol());
+                            	   System.out.println("Received from Binance: " + event.getSymbol()+" " + event.getPrice());
                                kafkaTemplate.send("live-prices", event.getSymbol(), event);
                                }
                             		   )

@@ -18,8 +18,10 @@ WebsocketService websocketService;
 	public List<PortfolioDTO> fetchPortfolioPrices(Long userId) {
 		List<UserCoin> coins = userCoinRepo.findByUserId(userId);
 		coins.forEach(c->
-		websocketService.createStream(c.getSymbol()));
-		
+		{  System.out.println("coins info:"+c.getSymbol()+ c.getQuantity());
+			websocketService.createStream(c.getSymbol());
+		  }
+		);
 		return coins.stream().
 				map(c-> new PortfolioDTO(
 						c.getSymbol(), c.getQuantity(), c.getBuyPrice())

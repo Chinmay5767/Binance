@@ -12,9 +12,9 @@ public class KafkaPriceListener {
 	@Autowired
 	LivePricePublisher livePricePublisher;
 
-	@KafkaListener(topics = "live-prices", groupId = "binance-group")
+	@KafkaListener(topics = "live-prices", groupId = "binance-group1")
 	public void consume(PriceEvent event) {
-		System.out.println("Kafka consumed: " + event.getSymbol());
+		System.out.println("Kafka consumed: " + event.getSymbol() + " "+ event.getPrice());
 		livePricePublisher.publish(event);
 	}
 }
